@@ -2,13 +2,13 @@
 # -*- coding: utf-8 -*-
 """
 BocchiBot API Balance View — Installer
-为 chatgpt-on-wechat 的 Web 控制台添加 API 余额显示功能。
+Adds real-time API balance monitoring to the chatgpt-on-wechat Web console.
 
-用法:
-    python install.py                  # 安装（自动查找路径）
-    python install.py --path <目录>    # 指定 chatgpt-on-wechat 路径
-    python install.py --uninstall      # 卸载（恢复备份）
-    python install.py --backup-only    # 仅备份原始文件
+Usage:
+    python install.py                  # Install (auto-detect path)
+    python install.py --path <dir>     # Specify chatgpt-on-wechat root
+    python install.py --uninstall      # Uninstall (restore from backup)
+    python install.py --backup-only    # Backup original files only
 """
 
 import os
@@ -31,7 +31,7 @@ TARGETS = {
 
 
 def find_project_root(start=None):
-    """自动寻找 chatgpt-on-wechat 项目根目录"""
+    """Auto-detect chatgpt-on-wechat project root"""
     if start and os.path.isdir(os.path.join(start, "channel", "web")):
         return os.path.abspath(start)
 
@@ -51,7 +51,7 @@ def find_project_root(start=None):
             break
         d = parent
 
-    # 候选路径
+    # Candidate paths
     for c in candidates:
         if os.path.isfile(os.path.join(c, "app.py")) or os.path.isdir(os.path.join(c, "channel", "web")):
             return os.path.abspath(c)
@@ -86,22 +86,22 @@ def make_backup(root):
                 "backup": bak_name,
                 "sha256": sha,
             }
-            print(f"  ✓ 已备份 {rel_path} → {bak_name}")
+            print(f"  ✓ Backed up {rel_path} → {bak_name}")
 
-    # 写 manifest
+    # Write manifest
     manifest_path = os.path.join(backup_path, "manifest.json")
     with open(manifest_path, "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2, ensure_ascii=False)
-    print(f"  ✓ 备份清单已写入 {manifest_path}")
+    print(f"  ✓ Manifest written to {manifest_path}")
     return backup_path
 
 
 def restore_backup(root):
-    """从备份恢复原始文件"""
+    """Restore original files from backup"""
     backup_path = os.path.join(root, BACKUP_DIR)
     manifest_path = os.path.join(backup_path, "manifest.json")
     if not os.path.isfile(manifest_path):
-        print("  ✗ 未找到备份清单，无法恢复")
+        print("  ✗ No backup manifest found. Nothing to restore.")
         return False
 
     with open(manifest_path, "r", encoding="utf-8") as f:
@@ -112,11 +112,11 @@ def restore_backup(root):
         target = os.path.join(root, info["original"])
         if os.path.isfile(bak_file):
             shutil.copy2(bak_file, target)
-            print(f"  ✓ 已恢复: {info['original']}")
+            print(f"  ✓ Restored: {info['original']}")
         else:
-            print(f"  ✗ 备份文件缺失: {info['backup']}")
+            print(f"  ✗ Backup missing: {info['backup']}")
 
-    print(f"  ✓ 还原完成！如需彻底移除，可删除备份目录: {backup_path}")
+    print(f"  ✓ All files restored. Delete backup dir to clean up: {backup_path}")
     return True
 
 
@@ -268,57 +268,56 @@ function fetchBalances(force) {
 
 def patch_file(filepath, marker, new_code, description=""):
     """
-    在文件中找到 marker 行，在其后插入 new_code。
-    如果 new_code 已存在则跳过。
+    Insert new_code after the marker line in file.
+    Skips if the new code already exists (idempotent).
     """
     if not os.path.isfile(filepath):
-        print(f"  ✗ 文件不存在: {filepath}")
+        print(f"  ✗ File not found: {filepath}")
         return False
 
     with open(filepath, "r", encoding="utf-8") as f:
         content = f.read()
 
-    # 检查是否已经打过补丁
-    # 用新代码的前 80 个字符作为指纹
+    # Check if already patched (using first 80 chars as fingerprint)
     fingerprint = new_code.strip()[:80]
     if fingerprint in content:
-        print(f"  → 已安装，跳过: {description or filepath}")
+        print(f"  → Already installed, skipped: {description or filepath}")
         return True
 
-    # 找到 marker
+    # Find marker
     if marker not in content:
-        print(f"  ✗ 未找到标记 '{marker}' 在 {filepath}")
+        print(f"  ✗ Marker '{marker}' not found in {filepath}")
         return False
 
-    # 在 marker 后插入新代码
+    # Insert after marker
     new_content = content.replace(marker, marker + "\n" + new_code.strip(), 1)
 
     with open(filepath, "w", encoding="utf-8") as f:
         f.write(new_content)
 
-    print(f"  ✓ 已补丁: {description or filepath}")
+    print(f"  ✓ Patched: {description or filepath}")
     return True
 
 
 def install(root):
-    """主安装流程"""
+    """Main installation flow"""
     print(f"\n{'='*50}")
     print(f"  {PROJECT_NAME} v{VERSION}")
-    print(f"  项目路径: {root}")
+    print(f"  Project path: {root}")
     print(f"{'='*50}\n")
 
-    # 1. 备份
-    print("[1/4] 备份原始文件...")
+    # 1. Backup
+    print("[1/4] Backing up original files...")
     make_backup(root)
 
-    # 2. 后端: web_channel.py
-    print("\n[2/4] 安装后端余额 API...")
+    # 2. Backend: web_channel.py
+    print("\n[2/4] Installing backend balance API...")
     backend_path = os.path.join(root, TARGETS["backend"])
     marker_backend = "class VersionHandler:"
     patch_file(backend_path, marker_backend, BACKEND_PATCH.strip() + "\n", "web_channel.py (BalanceHandler)")
 
-    # 添加路由
-    print("  添加路由...")
+    # Add route
+    print("  Adding route...")
     with open(backend_path, "r", encoding="utf-8") as f:
         content = f.read()
     route_marker = "'/api/version', 'VersionHandler',"
@@ -327,22 +326,22 @@ def install(root):
         content = content.replace(route_marker, route_marker + "\n            " + route_new, 1)
         with open(backend_path, "w", encoding="utf-8") as f:
             f.write(content)
-        print("  ✓ 路由已添加")
+        print("  ✓ Route added")
     else:
-        print("  → 路由已存在，跳过")
+        print("  → Route exists, skipped")
 
     # 3. HTML: chat.html
-    print("\n[3/4] 安装侧边栏余额 HTML...")
+    print("\n[3/4] Installing sidebar balance HTML...")
     html_path = os.path.join(root, TARGETS["html"])
     marker_html = "<!-- Sidebar Footer -->"
     patch_file(html_path, marker_html, HTML_PATCH.strip() + "\n", "chat.html (sidebar balance)")
 
     # 4. JS: console.js
-    print("\n[4/4] 安装前端余额脚本...")
+    print("\n[4/4] Installing frontend balance script...")
     js_path = os.path.join(root, TARGETS["js"])
 
-    # 查找 initApp 函数末尾 —— 在 function initApp() 后加调用
-    print("  添加 fetchBalances 函数...")
+    # Find initApp function end
+    print("  Adding fetchBalances function...")
     with open(js_path, "r", encoding="utf-8") as f:
         js_content = f.read()
 
@@ -359,14 +358,14 @@ def install(root):
             js_content = before + JS_FETCH_BALANCES.strip() + "\n\n" + after
             with open(js_path, "w", encoding="utf-8") as f:
                 f.write(js_content)
-            print("  ✓ fetchBalances 函数已添加")
+            print("  ✓ fetchBalances function added")
         else:
-            print("  ✗ 无法定位插入位置")
+            print("  ✗ Cannot locate insertion point")
     else:
-        print("  → fetchBalances 已存在，跳过")
+        print("  → fetchBalances exists, skipped")
 
-    # 在 initApp 末尾添加调用
-    print("  添加余额自动刷新...")
+    # Add calls inside initApp
+    print("  Adding auto-refresh timer...")
     with open(js_path, "r", encoding="utf-8") as f:
         js_content = f.read()
 
@@ -378,21 +377,20 @@ def install(root):
     if call_marker in js_content and "fetchBalances();" not in js_content:
         js_content = js_content.replace(
             call_marker,
-            "    // 首次获取余额\n    fetchBalances();\n    // 每 60s 自动刷新余额\n    setInterval(fetchBalances, 60000);\n\n    " + call_marker,
+            "    // First fetch on load\n    fetchBalances();\n    // Auto-refresh every 60s\n    setInterval(fetchBalances, 60000);\n\n    " + call_marker,
             1
         )
         with open(js_path, "w", encoding="utf-8") as f:
             f.write(js_content)
-        print("  ✓ 自动刷新定时器已添加")
+        print("  ✓ Auto-refresh timer added")
     elif "fetchBalances();" in js_content:
-        print("  → 自动刷新已存在，跳过")
+        print("  → Auto-refresh exists, skipped")
 
-    # 对话完成后刷新余额
+    # Refresh after conversation completes
     response_marker = "} else if (sessionPanelOpen) {"
     if response_marker in js_content and "fetchBalances(true)" not in js_content:
-        # 在 else if 块后面加
         response_code = """
-                // 对话完成后立即刷新余额
+                // Refresh balance after conversation completes
                 setTimeout(() => fetchBalances(true), 2000);"""
         js_content = js_content.replace(
             "} else if (sessionPanelOpen) {",
@@ -406,44 +404,44 @@ def install(root):
         )
         with open(js_path, "w", encoding="utf-8") as f:
             f.write(js_content)
-        print("  ✓ 对话完成刷新已添加")
+        print("  ✓ Post-chat refresh added")
     else:
-        print("  → 对话完成刷新已存在，跳过")
+        print("  → Post-chat refresh exists, skipped")
 
     print(f"\n{'='*50}")
-    print(f"  ✅ 安装完成！请重启 chatgpt-on-wechat 服务生效")
-    print(f"  ⚠️  备份文件位于: {os.path.join(root, BACKUP_DIR)}")
-    print(f"  💡 如需卸载: python install.py --uninstall")
+    print(f"  ✅ Installation complete! Restart chatgpt-on-wechat to apply.")
+    print(f"  ⚠️  Backups stored at: {os.path.join(root, BACKUP_DIR)}")
+    print(f"  💡 To uninstall: python install.py --uninstall")
     print(f"{'='*50}\n")
 
 
 def main():
     import argparse
 
-    parser = argparse.ArgumentParser(description=f"{PROJECT_NAME} v{VERSION} — 安装/卸载 API 余额显示")
-    parser.add_argument("--path", help="chatgpt-on-wechat 项目根目录路径")
-    parser.add_argument("--uninstall", action="store_true", help="卸载（从备份恢复）")
-    parser.add_argument("--backup-only", action="store_true", help="仅备份原始文件")
+    parser = argparse.ArgumentParser(description=f"{PROJECT_NAME} v{VERSION} — Install/Uninstall API balance viewer")
+    parser.add_argument("--path", help="Path to chatgpt-on-wechat root directory")
+    parser.add_argument("--uninstall", action="store_true", help="Uninstall (restore from backup)")
+    parser.add_argument("--backup-only", action="store_true", help="Backup original files only")
     args = parser.parse_args()
 
     if args.uninstall:
         root = args.path or find_project_root()
         if not root:
-            print("✗ 未找到 chatgpt-on-wechat 项目目录，请使用 --path 指定")
+            print("✗ Cannot find chatgpt-on-wechat directory. Use --path to specify.")
             sys.exit(1)
-        print(f"\n恢复备份: {root}\n")
+        print(f"\nRestoring from backup: {root}\n")
         restore_backup(root)
         return
 
     root = args.path or find_project_root()
     if not root:
-        print("✗ 未找到 chatgpt-on-wechat 项目目录")
-        print("  请使用 --path 参数指定项目根目录")
-        print("  例如: python install.py --path D:/chatgpt-on-wechat")
+        print("✗ Cannot find chatgpt-on-wechat directory.")
+        print("  Use --path to specify the project root.")
+        print("  Example: python install.py --path D:/chatgpt-on-wechat")
         sys.exit(1)
 
     if args.backup_only:
-        print(f"\n仅备份: {root}\n")
+        print(f"\nBackup only: {root}\n")
         make_backup(root)
         return
 
