@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-BocchiBot API Balance View — Installer
+Balance View — Installer
 Adds real-time API balance monitoring to the chatgpt-on-wechat Web console.
 
 Usage:
@@ -17,12 +17,10 @@ import json
 import shutil
 import hashlib
 
-# ── 配置 ──────────────────────────────────────────────
-PROJECT_NAME = "BocchiBot Balance View"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 BACKUP_DIR = ".balance-view-backup"
 
-# ── 需要修改的文件（相对 chatgpt-on-wechat 根目录） ──
+# Files to patch (relative to chatgpt-on-wechat root)
 TARGETS = {
     "backend": "channel/web/web_channel.py",
     "html": "channel/web/chat.html",
@@ -302,7 +300,7 @@ def patch_file(filepath, marker, new_code, description=""):
 def install(root):
     """Main installation flow"""
     print(f"\n{'='*50}")
-    print(f"  {PROJECT_NAME} v{VERSION}")
+    print(f"  Balance View v{VERSION}")
     print(f"  Project path: {root}")
     print(f"{'='*50}\n")
 
@@ -418,7 +416,7 @@ def install(root):
 def main():
     import argparse
 
-    parser = argparse.ArgumentParser(description=f"{PROJECT_NAME} v{VERSION} — Install/Uninstall API balance viewer")
+    parser = argparse.ArgumentParser(description=f"Balance View v{VERSION} — Install/Uninstall API balance viewer")
     parser.add_argument("--path", help="Path to chatgpt-on-wechat root directory")
     parser.add_argument("--uninstall", action="store_true", help="Uninstall (restore from backup)")
     parser.add_argument("--backup-only", action="store_true", help="Backup original files only")
