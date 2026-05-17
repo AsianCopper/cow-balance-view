@@ -1,0 +1,68 @@
+# ===== 1. 在 initApp() 函数末尾，chatInput.focus() 之前添加：=====
+
+    // 首次获取余额
+    fetchBalances();
+    // 每 60s 自动刷新余额
+    setInterval(fetchBalances, 60000);
+
+# ===== 2. 在消息响应处理中，对话完成后刷新：=====
+
+    // 在 else if (sessionPanelOpen) { ... } 块之前添加：
+    // 对话完成后立即刷新余额
+    setTimeout(() => fetchBalances(true), 2000);
+
+# ===== 3. 在文件末尾（Initialization 标记之前）添加函数：=====
+
+/** 查询各 API 提供商余额并渲染到侧边栏 */
+function fetchBalances(force) {
+    const container = document.getElementById('sidebar-balance');
+    const content = document.getElementById('balance-content');
+    if (!container || !content) return;
+
+    const url = force ? '/api/balances?refresh=1' : '/api/balances';
+    fetch(url).then(r => r.json()).then(data => {
+        const providers = data.providers || {};
+        const keys = Object.keys(providers);
+        if (keys.length === 0) return;
+
+        container.classList.remove('hidden');
+        content.innerHTML = '';
+
+        keys.forEach(name => {
+            const info = providers[name];
+            const item = document.createElement('div');
+            item.className = 'flex items-center justify-between text-[11px]';
+
+            const label = document.createElement('span');
+            label.className = 'text-slate-400 dark:text-neutral-500';
+            label.textContent = name;
+
+            const value = document.createElement('span');
+            if (info.error) {
+                if (info.error === 'no_api_key') return;
+                value.className = 'text-red-400 dark:text-red-500';
+                value.textContent = 'ERR';
+                value.title = info.error;
+            } else if (name === 'DeepSeek') {
+                value.className = 'text-emerald-500 dark:text-emerald-400 font-medium';
+                value.textContent = '\u00a5' + parseFloat(info.total_balance || 0).toFixed(2);
+            } else if (name === 'Kimi') {
+                const bal = info.available_balance;
+                if (bal !== null && bal !== undefined) {
+                    value.className = 'text-emerald-500 dark:text-emerald-400 font-medium';
+                    value.textContent = '\u00a5' + parseFloat(bal).toFixed(2);
+                } else {
+                    value.className = 'text-slate-400 dark:text-neutral-500';
+                    value.textContent = 'N/A';
+                }
+            }
+
+            item.appendChild(label);
+            item.appendChild(value);
+            content.appendChild(item);
+        });
+
+        const validItems = content.querySelectorAll('div:not(:empty)');
+        if (validItems.length === 0) container.classList.add('hidden');
+    }).catch(() => {});
+}

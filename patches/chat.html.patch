@@ -1,0 +1,18 @@
+# 在 <!-- Sidebar Footer --> 标记后，版本信息 div 之前插入：
+
+            <!-- API 余额 -->
+            <div id="sidebar-balance" class="px-4 py-2 border-t border-slate-200 dark:border-white/10 flex-shrink-0 hidden">
+                <div id="balance-content" class="space-y-1.5"></div>
+            </div>
+
+# 最终效果：
+#   </nav>
+#
+#   <!-- Sidebar Footer -->
+#   <!-- API 余额 -->
+#   <div id="sidebar-balance" ... >
+#       <div id="balance-content"></div>
+#   </div>
+#   <div class="px-4 py-3 border-t ...">  ← 版本号
+#       ...
+#   </div>

@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.pyo
+*.bak
+.balance-view-backup/
+.DS_Store
+Thumbs.db

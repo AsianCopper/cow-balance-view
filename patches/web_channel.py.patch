@@ -1,0 +1,78 @@
+# ===== 1. 在路由注册区添加 (约 Line 594) =====
+# 在 '/api/version', 'VersionHandler', 下面加一行：
+
+'/api/balances', 'BalanceHandler',
+
+# ===== 2. 在 VersionHandler 类之后添加 (文件末尾) =====
+
+class BalanceHandler:
+    _cache = {"data": None, "timestamp": 0}
+    _CACHE_TTL = 60
+
+    def GET(self):
+        _require_auth()
+        web.header('Content-Type', 'application/json; charset=utf-8')
+        web.header('Cache-Control', 'no-cache')
+
+        params = web.input(refresh='')
+        force_refresh = params.refresh == '1'
+
+        now = time.time()
+        if not force_refresh and self._cache["data"] and (now - self._cache["timestamp"]) < self._CACHE_TTL:
+            return json.dumps(self._cache["data"])
+
+        import urllib.request
+        import urllib.error
+
+        result = {"providers": {}}
+
+        # ---- DeepSeek ----
+        ds_key = conf().get("deepseek_api_key", "")
+        ds_base = conf().get("deepseek_api_base", "https://api.deepseek.com/v1")
+        if ds_key:
+            try:
+                ds_url = ds_base.rstrip("/v1").rstrip("/") + "/user/balance"
+                req = urllib.request.Request(ds_url, headers={"Authorization": f"Bearer {ds_key}"})
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    body = json.loads(resp.read().decode())
+                balance_info = (body.get("balance_infos") or [{}])[0]
+                total = balance_info.get("total_balance", "0.00")
+                result["providers"]["DeepSeek"] = {
+                    "available": body.get("is_available", True),
+                    "total_balance": total,
+                    "granted_balance": balance_info.get("granted_balance", "0.00"),
+                    "topped_up_balance": balance_info.get("topped_up_balance", "0.00"),
+                }
+            except urllib.error.HTTPError as e:
+                result["providers"]["DeepSeek"] = {"error": f"HTTP {e.code}"}
+            except Exception as e:
+                result["providers"]["DeepSeek"] = {"error": str(e)[:100]}
+        else:
+            result["providers"]["DeepSeek"] = {"error": "no_api_key"}
+
+        # ---- Moonshot (Kimi) ----
+        ms_key = conf().get("moonshot_api_key", "")
+        ms_base = conf().get("moonshot_base_url", "https://api.moonshot.cn/v1")
+        if ms_key:
+            try:
+                ms_url = ms_base.rstrip("/v1").rstrip("/") + "/v1/users/me/balance"
+                req = urllib.request.Request(ms_url, headers={"Authorization": f"Bearer {ms_key}"})
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    body = json.loads(resp.read().decode())
+                data = body.get("data", {})
+                result["providers"]["Kimi"] = {
+                    "available": body.get("status", True),
+                    "available_balance": data.get("available_balance"),
+                    "voucher_balance": data.get("voucher_balance"),
+                    "cash_balance": data.get("cash_balance"),
+                }
+            except urllib.error.HTTPError as e:
+                result["providers"]["Kimi"] = {"error": f"HTTP {e.code}"}
+            except Exception as e:
+                result["providers"]["Kimi"] = {"error": str(e)[:100]}
+        else:
+            result["providers"]["Kimi"] = {"error": "no_api_key"}
+
+        self._cache["data"] = result
+        self._cache["timestamp"] = now
+        return json.dumps(result)
